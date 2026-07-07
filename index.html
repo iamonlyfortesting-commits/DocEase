@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0F172A">
+<title>DocEase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Serif+4:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#0F172A;
+    --ink-soft:#475569;
+    --line:#E2E8F0;
+    --paper:#F7F8FA;
+    --card:#FFFFFF;
+    --accent:#B3452C;
+    --accent-soft:#FBEAE4;
+    --accent-ink:#7A2F1D;
+    --success:#1F7A5C;
+    --radius:16px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; background:var(--paper); font-family:'Manrope',sans-serif; color:var(--ink); overscroll-behavior:none; }
+  .app{ max-width:480px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; background:var(--paper); position:relative; }
+
+  /* Header */
+  .topbar{ padding:calc(18px + var(--safe-top)) 20px 14px; background:var(--ink); color:#fff; position:sticky; top:0; z-index:5; }
+  .topbar .brand{ font-family:'Source Serif 4',serif; font-size:21px; font-weight:600; letter-spacing:.2px; }
+  .topbar .sub{ font-size:12px; color:#94A3B8; margin-top:2px; }
+  .steps{ display:flex; gap:6px; margin-top:14px; }
+  .steps .dot{ flex:1; height:4px; border-radius:3px; background:#334155; }
+  .steps .dot.done{ background:var(--accent); }
+  .steps .dot.now{ background:#fff; }
+
+  /* Content */
+  .content{ flex:1; padding:18px 18px calc(110px + var(--safe-bottom)); }
+  .screen{ display:none; animation:fade .25s ease; }
+  .screen.active{ display:block; }
+  @keyframes fade{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  .section-title{ font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; color:var(--ink-soft); margin:22px 0 10px; }
+  .section-title:first-child{ margin-top:0; }
+
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+
+  .field{ margin-bottom:12px; }
+  .field:last-child{ margin-bottom:0; }
+  .field label{ display:block; font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-bottom:5px; }
+  .field input, .field select, .field textarea{
+    width:100%; padding:11px 12px; border:1.5px solid var(--line); border-radius:11px;
+    font-size:15px; font-family:inherit; color:var(--ink); background:#fff; transition:border-color .15s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{ outline:none; border-color:var(--accent); }
+  .field textarea{ resize:vertical; min-height:44px; }
+
+  /* Med list */
+  .search-wrap{ position:relative; margin-bottom:14px; }
+  .search-wrap input{ width:100%; padding:12px 14px 12px 38px; border:1.5px solid var(--line); border-radius:12px; font-size:15px; background:#fff; }
+  .search-wrap svg{ position:absolute; left:12px; top:50%; transform:translateY(-50%); opacity:.4; }
+
+  .med-card{ background:var(--card); border:1.5px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; transition:border-color .15s, background .15s; }
+  .med-card.selected{ border-color:var(--accent); background:var(--accent-soft); }
+  .med-head{ display:flex; align-items:center; gap:12px; cursor:pointer; }
+  .checkbox{ width:22px; height:22px; border-radius:7px; border:2px solid #CBD5E1; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:#fff; }
+  .med-card.selected .checkbox{ background:var(--accent); border-color:var(--accent); }
+  .checkbox svg{ display:none; }
+  .med-card.selected .checkbox svg{ display:block; }
+  .med-name{ font-size:15.5px; font-weight:600; flex:1; }
+  .med-opts{ margin-top:12px; padding-top:12px; border-top:1px solid #ECC9BC; display:none; }
+  .med-card.selected .med-opts{ display:block; }
+  .opt-label{ font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--accent-ink); margin-bottom:6px; }
+  .chip-row{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .chip{ padding:8px 14px; border-radius:20px; border:1.5px solid #D8B9AE; font-size:13.5px; font-weight:600; color:var(--accent-ink); background:#fff; cursor:pointer; transition:.15s; }
+  .chip.active{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  .dur-input{ display:flex; align-items:center; gap:8px; }
+  .dur-input input{ width:70px; padding:8px 10px; border:1.5px solid #D8B9AE; border-radius:9px; font-size:14px; text-align:center; }
+  .dur-input span{ font-size:13.5px; color:var(--accent-ink); font-weight:600; }
+
+  .empty-hint{ text-align:center; padding:40px 20px; color:var(--ink-soft); font-size:14px; }
+
+  .rx-count-pill{ position:sticky; top:0; z-index:4; display:inline-flex; align-items:center; gap:6px; background:var(--ink); color:#fff; font-size:13px; font-weight:700; padding:8px 14px; border-radius:20px; margin-bottom:14px; }
+
+  /* Preview — coded letterhead (no image overlay, so nothing can mis-align) */
+  #previewWrap{ background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 6px 24px rgba(15,23,42,.12); font-family:'Manrope',sans-serif; color:#111; font-size:12.5px; }
+  .lh-header{ padding:16px 16px 10px; display:flex; justify-content:space-between; align-items:flex-start; }
+  .lh-clinic-name{ font-family:'Source Serif 4',serif; font-size:30px; font-weight:600; color:#111; }
+  .lh-clinic-addr{ font-size:10.5px; color:#222; line-height:1.5; margin-top:4px; }
+  .lh-doc{ text-align:right; }
+  .lh-doc-name{ font-size:14px; font-weight:700; }
+  .lh-doc-qual{ font-size:10.5px; color:#333; }
+  .lh-bar{ height:5px; background:#C0392B; }
+  .lh-patient{ background:#E4E4E4; padding:8px 14px; }
+  .lh-prow{ display:flex; font-size:11px; padding:3px 0; gap:14px; }
+  .lh-prow .k{ font-weight:700; margin-right:4px; }
+  .lh-prow .v{ flex:1; border-bottom:1px dotted #888; min-height:13px; }
+  .lh-body{ display:flex; padding:12px 14px 20px; gap:14px; min-height:340px; }
+  .lh-left{ width:110px; border-right:1px solid #333; font-size:11.5px; font-weight:600; flex-shrink:0; }
+  .lh-left .lbl{ margin-bottom:16px; }
+  .lh-left .lbl .v{ font-weight:400; display:block; border-bottom:1px dotted #999; min-height:14px; margin-top:2px; }
+  .lh-right{ flex:1; font-size:11.5px; }
+  .lh-toprow{ display:flex; gap:10px; font-size:11px; margin-bottom:8px; flex-wrap:wrap; }
+  .lh-toprow .k{ font-weight:700; }
+  .lh-toprow .v{ border-bottom:1px dotted #888; padding:0 4px; min-width:20px; }
+  .lh-diag{ font-size:11px; margin-bottom:10px; }
+  .lh-diag .k{ font-weight:700; }
+  .lh-diag .v{ border-bottom:1px dotted #888; display:inline-block; min-width:60%; }
+  .lh-rx-mark{ font-family:'Source Serif 4',serif; font-size:26px; color:#999; font-style:italic; margin:6px 0 10px; }
+  .rx-item{ font-size:12.5px; margin-bottom:8px; }
+  .lh-empty-note{ color:#aaa; font-size:12px; }
+  .lh-footer{ text-align:right; padding:0 16px 18px; font-size:11px; font-weight:700; }
+
+  .preview-actions{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
+  .preview-actions .btn{ margin:0; }
+  .btn-share-full{ width:100%; margin-top:10px; }
+
+  /* Buttons */
+  .btn{ display:flex; align-items:center; justify-content:center; gap:8px; padding:14px 18px; border-radius:13px; border:none; font-size:15px; font-weight:700; font-family:inherit; cursor:pointer; transition:transform .1s, opacity .15s; }
+  .btn:active{ transform:scale(.97); }
+  .btn-primary{ background:var(--accent); color:#fff; }
+  .btn-ghost{ background:#fff; color:var(--ink); border:1.5px solid var(--line); }
+  .btn-dark{ background:var(--ink); color:#fff; }
+  .btn-block{ width:100%; }
+
+  /* Bottom nav */
+  .navbar{ position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:480px; background:#fff; border-top:1px solid var(--line); display:flex; padding:8px 8px calc(8px + var(--safe-bottom)); z-index:10; }
+  .navbar button{ flex:1; background:none; border:none; display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 0; font-family:inherit; font-size:11px; font-weight:600; color:#94A3B8; }
+  .navbar button.active{ color:var(--accent); }
+  .navbar .ic{ width:22px; height:22px; }
+
+  .fixed-cta{ position:fixed; bottom:calc(66px + var(--safe-bottom)); left:50%; transform:translateX(-50%); width:100%; max-width:480px; padding:0 18px; z-index:9; pointer-events:none; }
+  .fixed-cta .btn{ pointer-events:auto; box-shadow:0 8px 20px rgba(179,69,44,.35); }
+
+  ::-webkit-scrollbar{ display:none; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">DocEase</div>
+    <div class="sub" id="subHint">Step 1 of 3 — Patient details</div>
+    <div class="steps">
+      <div class="dot now" id="dot1"></div>
+      <div class="dot" id="dot2"></div>
+      <div class="dot" id="dot3"></div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- PATIENT -->
+    <div id="patient" class="screen active">
+      <div class="section-title">Patient</div>
+      <div class="card">
+        <div class="field"><label>Patient Name</label><input id="pName" placeholder="Full name"></div>
+        <div class="field"><label>S/o, D/o, W/o</label><input id="pSo" placeholder="Relation name"></div>
+        <div class="grid3">
+          <div class="field"><label>Age</label><input id="pAge" type="number" placeholder="--"></div>
+          <div class="field"><label>Gender</label>
+            <select id="pGender"><option value="">--</option><option>Male</option><option>Female</option><option>Other</option></select>
+          </div>
+          <div class="field"><label>Weight</label><input id="pWeight" type="number" placeholder="kg"></div>
+        </div>
+        <div class="field"><label>Contact No.</label><input id="pContact" placeholder="03xx-xxxxxxx"></div>
+        <div class="field"><label>Address</label><input id="pAddress" placeholder="Patient address"></div>
+        <div class="grid3">
+          <div class="field"><label>Visit No.</label><input id="pVisit"></div>
+          <div class="field"><label>Date</label><input id="pDate" type="date"></div>
+          <div class="field"><label>Time</label><input id="pTime" type="time"></div>
+        </div>
+      </div>
+
+      <div class="section-title">Vitals</div>
+      <div class="card">
+        <div class="grid2">
+          <div class="field"><label>B.P</label><input id="pBP" placeholder="120/80"></div>
+          <div class="field"><label>Pulse</label><input id="pPulse"></div>
+          <div class="field"><label>Temperature</label><input id="pTemp"></div>
+          <div class="field"><label>RR</label><input id="pRR"></div>
+        </div>
+      </div>
+
+      <div class="section-title">Clinical Notes</div>
+      <div class="card">
+        <div class="field"><label>Allergies</label><textarea id="pAllergies" rows="2"></textarea></div>
+        <div class="field"><label>Presenting Complaints</label><textarea id="pComplaints" rows="2"></textarea></div>
+        <div class="field"><label>History</label><textarea id="pHistory" rows="2"></textarea></div>
+        <div class="field"><label>Findings</label><textarea id="pFindings" rows="2"></textarea></div>
+        <div class="field"><label>Investigations</label><textarea id="pInvestigations" rows="2"></textarea></div>
+        <div class="field"><label>Provisional / Diagnosis</label><textarea id="pDiagnosis" rows="2"></textarea></div>
+      </div>
+    </div>
+
+    <!-- MEDS -->
+    <div id="meds" class="screen">
+      <div class="search-wrap">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="medSearch" placeholder="Search medicine..." oninput="renderMeds()">
+      </div>
+      <div id="medListContainer"></div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div id="preview" class="screen">
+      <div id="previewWrap">
+        <div class="lh-header">
+          <div>
+            <div class="lh-clinic-name">Ahmad Clinic</div>
+            <div class="lh-clinic-addr">
+              Address: Muslim Road, Qila Gujar Singh. Lahore.<br>
+              PMDC No: 28566<br>
+              SPHC No: R 71555
+            </div>
+          </div>
+          <div class="lh-doc">
+            <div class="lh-doc-name">Raees Ahmad</div>
+            <div class="lh-doc-qual">MBBS.RMP</div>
+          </div>
+        </div>
+        <div class="lh-bar"></div>
+        <div class="lh-patient">
+          <div class="lh-prow"><span class="k">Patient Name</span><span class="v" id="outName"></span><span class="k">S/o,D/o,W/o</span><span class="v" id="outSo"></span></div>
+          <div class="lh-prow"><span class="k">No. of Visit</span><span class="v" id="outVisit"></span><span class="k">Time</span><span class="v" id="outTime" style="flex:0 0 60px;"></span><span class="k">Date/s</span><span class="v" id="outDate"></span></div>
+          <div class="lh-prow"><span class="k">Address</span><span class="v" id="outAddress"></span><span class="k">Contact No.</span><span class="v" id="outContact"></span></div>
+        </div>
+        <div class="lh-body">
+          <div class="lh-left">
+            <div class="lbl">B.P<span class="v" id="outBP"></span></div>
+            <div class="lbl">Pulse<span class="v" id="outPulse"></span></div>
+            <div class="lbl">Temperature<span class="v" id="outTemp"></span></div>
+            <div class="lbl">RR<span class="v" id="outRR"></span></div>
+            <div class="lbl" style="margin-top:20px;">Allergies<span class="v" id="outAllergies"></span></div>
+            <div class="lbl" style="margin-top:20px;">Presenting Complaints<span class="v" id="outComplaints"></span></div>
+            <div class="lbl" style="margin-top:20px;">History<span class="v" id="outHistory"></span></div>
+            <div class="lbl" style="margin-top:20px;">Findings<span class="v" id="outFindings"></span></div>
+            <div class="lbl" style="margin-top:20px;">Investigations<span class="v" id="outInvest"></span></div>
+          </div>
+          <div class="lh-right">
+            <div class="lh-toprow"><span class="k">Age</span><span class="v" id="outAge"></span><span class="k">Gender</span><span class="v" id="outGender"></span><span class="k">Weight (kg)</span><span class="v" id="outWeight" style="flex:1;"></span></div>
+            <div class="lh-diag"><span class="k">Provisional/Diagnosis</span> <span class="v" id="outDiagnosis"></span></div>
+            <div class="lh-rx-mark">Rx</div>
+            <div id="outRxList"></div>
+          </div>
+        </div>
+        <div class="lh-footer">(Signature &amp; Stamp)</div>
+      </div>
+      <div class="preview-actions">
+        <button class="btn btn-ghost" onclick="downloadPDF()">Save PDF</button>
+        <button class="btn btn-ghost" onclick="downloadJPG()">Save JPG</button>
+      </div>
+      <button class="btn btn-dark btn-block btn-share-full" onclick="shareFile()">Share to WhatsApp</button>
+    </div>
+
+  </div>
+
+  <div class="fixed-cta" id="cta1">
+    <button class="btn btn-primary btn-block" onclick="showScreen('meds')">Continue to Medicines</button>
+  </div>
+  <div class="fixed-cta" id="cta2" style="display:none;">
+    <button class="btn btn-primary btn-block" onclick="showScreen('preview')">Generate Preview</button>
+  </div>
+
+  <div class="navbar">
+    <button id="navPatient" class="active" onclick="showScreen('patient')">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      Patient
+    </button>
+    <button id="navMeds" onclick="showScreen('meds')">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="10" rx="2"/><path d="M12 8v10M8 13h8"/></svg>
+      Medicines
+    </button>
+    <button id="navPreview" onclick="showScreen('preview')">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+      Preview
+    </button>
+  </div>
+
+</div>
+
+<script>
+const MEDICINES = [
+  "Panadol 500mg","Augmentin 625mg","Brufen 400mg","Amoxil 500mg","Flagyl 400mg",
+  "Disprin","Risek 20mg","Calpol Syrup","Ventolin Inhaler","Zinnat 500mg",
+  "Ponstan Forte","Rigix 20mg","Motilium 10mg","Sinarest","Alatrol 10mg",
+  "Cital Syrup","Buscopan","Feroglobin","Surbex-Z","Amaryl 2mg"
+];
+
+let selectedMeds = {};
+const checkSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+function renderMeds(){
+  const q = document.getElementById('medSearch').value.toLowerCase();
+  const c = document.getElementById('medListContainer');
+  const list = MEDICINES.filter(m=>m.toLowerCase().includes(q));
+  const count = Object.keys(selectedMeds).length;
+  let html = count ? `<div class="rx-count-pill">${count} medicine${count>1?'s':''} selected</div>` : '';
+  if(list.length===0){ c.innerHTML = html + '<div class="empty-hint">No medicine matches your search.</div>'; return; }
+  list.forEach(name=>{
+    const sel = selectedMeds[name];
+    html += `
+      <div class="med-card ${sel?'selected':''}">
+        <div class="med-head" onclick="toggleMed('${esc(name)}')">
+          <div class="checkbox">${checkSvg}</div>
+          <div class="med-name">${name}</div>
+        </div>
+        <div class="med-opts">
+          <div class="opt-label">Timing</div>
+          <div class="chip-row">
+            <div class="chip ${sel&&sel.timing==='Before Meal'?'active':''}" onclick="event.stopPropagation();setTiming('${esc(name)}','Before Meal')">Before Meal</div>
+            <div class="chip ${sel&&sel.timing==='After Meal'?'active':''}" onclick="event.stopPropagation();setTiming('${esc(name)}','After Meal')">After Meal</div>
+          </div>
+          <div class="opt-label">Frequency</div>
+          <div class="chip-row">
+            <div class="chip ${sel&&sel.freq==='Once a day'?'active':''}" onclick="event.stopPropagation();setFreq('${esc(name)}','Once a day')">Once/day</div>
+            <div class="chip ${sel&&sel.freq==='Twice a day'?'active':''}" onclick="event.stopPropagation();setFreq('${esc(name)}','Twice a day')">Twice/day</div>
+            <div class="chip ${sel&&sel.freq==='Thrice a day'?'active':''}" onclick="event.stopPropagation();setFreq('${esc(name)}','Thrice a day')">Thrice/day</div>
+          </div>
+          <div class="opt-label">Duration</div>
+          <div class="dur-input">
+            <input type="number" min="1" value="${sel&&sel.duration?sel.duration:''}" onclick="event.stopPropagation();" onchange="setDuration('${esc(name)}', this.value)">
+            <span>days</span>
+          </div>
+        </div>
+      </div>`;
+  });
+  c.innerHTML = html;
+}
+function esc(s){ return s.replace(/'/g,"\\'"); }
+function toggleMed(name){
+  if(selectedMeds[name]) delete selectedMeds[name];
+  else selectedMeds[name] = {timing:'', freq:'', duration:''};
+  renderMeds();
+}
+function setTiming(name, val){ selectedMeds[name].timing = val; renderMeds(); }
+function setFreq(name, val){ selectedMeds[name].freq = val; renderMeds(); }
+function setDuration(name, val){ selectedMeds[name].duration = val; }
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.navbar button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('nav'+cap(id)).classList.add('active');
+
+  document.getElementById('dot1').className = 'dot';
+  document.getElementById('dot2').className = 'dot';
+  document.getElementById('dot3').className = 'dot';
+  document.getElementById('cta1').style.display = 'none';
+  document.getElementById('cta2').style.display = 'none';
+
+  const hints = {patient:'Step 1 of 3 — Patient details', meds:'Step 2 of 3 — Select medicines', preview:'Step 3 of 3 — Review & send'};
+  document.getElementById('subHint').textContent = hints[id];
+
+  if(id==='patient'){ document.getElementById('dot1').className='dot now'; document.getElementById('cta1').style.display='block'; }
+  if(id==='meds'){ document.getElementById('dot1').className='dot done'; document.getElementById('dot2').className='dot now'; document.getElementById('cta2').style.display='block'; renderMeds(); }
+  if(id==='preview'){ document.getElementById('dot1').className='dot done'; document.getElementById('dot2').className='dot done'; document.getElementById('dot3').className='dot now'; renderPreview(); }
+}
+function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+function val(id){ return document.getElementById(id).value || ''; }
+
+function setText(id, text){ document.getElementById(id).textContent = text || ''; }
+
+function renderPreview(){
+  setText('outName', val('pName'));
+  setText('outSo', val('pSo'));
+  setText('outVisit', val('pVisit'));
+  setText('outTime', val('pTime'));
+  setText('outDate', val('pDate'));
+  setText('outAddress', val('pAddress'));
+  setText('outContact', val('pContact'));
+  setText('outBP', val('pBP'));
+  setText('outPulse', val('pPulse'));
+  setText('outTemp', val('pTemp'));
+  setText('outRR', val('pRR'));
+  setText('outAllergies', val('pAllergies'));
+  setText('outComplaints', val('pComplaints'));
+  setText('outHistory', val('pHistory'));
+  setText('outFindings', val('pFindings'));
+  setText('outInvest', val('pInvestigations'));
+  setText('outAge', val('pAge'));
+  setText('outGender', val('pGender'));
+  setText('outWeight', val('pWeight'));
+  setText('outDiagnosis', val('pDiagnosis'));
+
+  const rxContainer = document.getElementById('outRxList');
+  let html = '';
+  let i = 1;
+  for(const name in selectedMeds){
+    const m = selectedMeds[name];
+    html += `<div class="rx-item">${i}. <b>${name}</b>${m.timing?(' — '+m.timing):''}${m.freq?(' | '+m.freq):''}${m.duration?(' | '+m.duration+' days'):''}</div>`;
+    i++;
+  }
+  rxContainer.innerHTML = html || '<div class="lh-empty-note">No medicines added yet.</div>';
+}
+
+function downloadPDF(){
+  html2canvas(document.getElementById('previewWrap'), {scale:2}).then(canvas=>{
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p','pt',[canvas.width/2, canvas.height/2]);
+    pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width/2, canvas.height/2);
+    pdf.save('prescription.pdf');
+  });
+}
+function downloadJPG(){
+  html2canvas(document.getElementById('previewWrap'), {scale:2}).then(canvas=>{
+    const link = document.createElement('a');
+    link.download = 'prescription.jpg';
+    link.href = canvas.toDataURL('image/jpeg', 0.95);
+    link.click();
+  });
+}
+function shareFile(){
+  html2canvas(document.getElementById('previewWrap'), {scale:2}).then(canvas=>{
+    canvas.toBlob(blob=>{
+      const file = new File([blob], 'prescription.jpg', {type:'image/jpeg'});
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        navigator.share({files:[file], title:'Prescription'}).catch(()=>{});
+      } else {
+        alert('Direct share is not supported in this browser. Use Save JPG/PDF, then attach it in WhatsApp manually.');
+      }
+    }, 'image/jpeg', 0.95);
+  });
+}
+renderMeds();
+</script>
+</body>
+</html>
